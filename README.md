@@ -97,7 +97,7 @@ alembic downgrade -1
 8. `POST /admin/run-daily-pull` and `/admin/run-weekly-summary` exist to trigger these manually
    for testing/demo instead of waiting for the cron time. (These are intentionally left open/unauthenticated for local demo convenience — see limitations below.)
 
-## Known limitations / things to talk through in an interview
+## Known limitations 
 
 - No token refresh/revocation — a JWT is valid for its full lifetime (7 days by default) even
   if the user "logs out" client-side. A production version would add a refresh-token flow or
