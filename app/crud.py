@@ -64,17 +64,6 @@ def get_group_members(db: Session, group_id: str) -> list[models.User]:
     )
 
 
-def delete_group(db: Session, group_id: str) -> bool:
-    group = db.query(models.Group).filter(models.Group.id == group_id).first()
-    if not group:
-        return False
-    db.query(models.GroupMembership).filter_by(group_id=group_id).delete()
-    db.query(models.GroupStreak).filter_by(group_id=group_id).delete()
-    db.delete(group)
-    db.commit()
-    return True
-
-
 def find_group_member_with_telegram_chat_id(
     db: Session, group_id: str, telegram_chat_id: str
 ) -> models.User | None:
@@ -181,18 +170,6 @@ def delete_user_account(db: Session, user_id: str) -> None:
 
 def get_groups_created_by(db: Session, user_id: str) -> list[models.Group]:
     return db.query(models.Group).filter(models.Group.creator_id == user_id).all()
-
-
-def delete_user_account(db: Session, user_id: str) -> None:
-    """Permanently deletes a user and everything that only makes sense in relation to them.
-    Caller (the endpoint) must have already confirmed the user isn't the creator of any group -
-    this function does not check that, to keep the two concerns (ownership vs. deletion)
-    separately testable."""
-    db.query(models.DailySubmission).filter_by(user_id=user_id).delete()
-    db.query(models.Streak).filter_by(user_id=user_id).delete()
-    db.query(models.GroupMembership).filter_by(user_id=user_id).delete()
-    db.query(models.User).filter_by(id=user_id).delete()
-    db.commit()
 
 
 def get_all_users(db: Session) -> list[models.User]:
