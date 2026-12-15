@@ -214,7 +214,9 @@ def upsert_submission(
 def update_user_streak(db: Session, user_id: str, was_active_today: bool) -> models.Streak:
     streak = db.query(models.Streak).filter_by(user_id=user_id).first()
     if streak is None:
-        streak = models.Streak(user_id=user_id)
+        # Explicit zeros: Column(default=0) only applies at INSERT time, so until the row is
+        # flushed these attributes are None and `max(None, 1)` / `None + 1` would crash.
+        streak = models.Streak(user_id=user_id, current_streak=0, longest_streak=0)
         db.add(streak)
 
     today = date.today()
@@ -229,7 +231,9 @@ def update_user_streak(db: Session, user_id: str, was_active_today: bool) -> mod
             streak.current_streak = 1
         streak.last_active_date = today
         streak.longest_streak = max(streak.longest_streak, streak.current_streak)
-    else:
+    elif streak.last_active_date != today:
+        # Only reset if today hasn't already been counted as active - a later run the same
+        # day must not undo a streak an earlier run already credited.
         streak.current_streak = 0
 
     db.commit()
@@ -251,11 +255,15 @@ def recompute_group_streak(db: Session, group_id: str) -> models.GroupStreak:
 
     gstreak = db.query(models.GroupStreak).filter_by(group_id=group_id).first()
     if gstreak is None:
-        gstreak = models.GroupStreak(group_id=group_id)
+        gstreak = models.GroupStreak(group_id=group_id, current_streak=0, longest_streak=0)
         db.add(gstreak)
 
     yesterday = today - timedelta(days=1)
-    if all_active_today and members:
+    if gstreak.last_all_active_date == today:
+        # Already credited today. Without this, a second run the same day saw
+        # last_all_active_date == today (not yesterday) and reset the streak to 1.
+        pass
+    elif all_active_today and members:
         if gstreak.last_all_active_date == yesterday:
             gstreak.current_streak += 1
         else:
