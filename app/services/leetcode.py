@@ -94,6 +94,13 @@ def get_recent_accepted_submissions(username: str, limit: int = 20) -> list[dict
 
 
 def _get_question_difficulty(title_slug: str) -> str:
+    """Returns "Easy" / "Medium" / "Hard", or "Unknown" if the lookup failed.
+
+    Only real answers are cached. A failure (timeout, rate limit, unexpected response) returns
+    "Unknown" WITHOUT caching it, so the next run retries instead of remembering a made-up
+    difficulty for the rest of the process's life. Callers still count the problem as solved;
+    it just isn't attributed to a difficulty bucket.
+    """
     if title_slug in _difficulty_cache:
         return _difficulty_cache[title_slug]
 
@@ -104,11 +111,16 @@ def _get_question_difficulty(title_slug: str) -> str:
     """
     try:
         data = _post(query, {"titleSlug": title_slug})
-        diff = data.get("data", {}).get("question", {}).get("difficulty", "Medium")
+        question = (data.get("data") or {}).get("question") or {}
+        diff = question.get("difficulty")
     except Exception:
-        diff = "Medium"
+        diff = None
+    finally:
+        time.sleep(0.2)  # be polite to the unofficial endpoint (only reached on a cache miss)
+
+    if diff not in ("Easy", "Medium", "Hard"):
+        return "Unknown"
     _difficulty_cache[title_slug] = diff
-    time.sleep(0.2)  # be polite to the unofficial endpoint
     return diff
 
 
