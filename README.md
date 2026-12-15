@@ -82,6 +82,17 @@ by hand to make it a true rename).
 alembic downgrade -1
 ```
 
+## Running tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest --cov=app --cov-report=term-missing
+```
+
+74 tests, 86% line coverage of `app/`. Each test gets a fresh in-memory SQLite database via
+FastAPI's `dependency_overrides`, and real network calls are blocked, so LeetCode, Telegram
+and Groq are always mocked. Includes regression tests for issues #1–#4.
+
 ## Typical flow
 
 1. `POST /users` — each group member registers with a username, password, and LeetCode username.
