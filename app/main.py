@@ -1,4 +1,6 @@
-from fastapi import FastAPI, Depends, HTTPException
+import secrets
+
+from fastapi import FastAPI, Depends, Header, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -354,16 +356,25 @@ def delete_group(
 
 
 # ---------- Manual trigger endpoints (useful for demoing / testing without waiting for cron) ----------
-# NOTE: left unauthenticated deliberately for local demo convenience. Do not expose these
-# publicly without adding an admin check - see README "known limitations".
 
-@app.post("/admin/run-daily-pull")
+def require_admin(x_admin_token: str = Header(default="")) -> None:
+    """Guards the /admin/* triggers with a shared secret sent as the X-Admin-Token header.
+    Fails closed: if ADMIN_TOKEN isn't configured, the endpoints are off, not open.
+    compare_digest takes the same time whether the first or last character is wrong, so the
+    token can't be guessed one character at a time by timing responses."""
+    if not settings.ADMIN_TOKEN:
+        raise HTTPException(403, "Admin endpoints are disabled (ADMIN_TOKEN is not set)")
+    if not secrets.compare_digest(x_admin_token, settings.ADMIN_TOKEN):
+        raise HTTPException(403, "Invalid admin token")
+
+
+@app.post("/admin/run-daily-pull", dependencies=[Depends(require_admin)])
 def trigger_daily_pull():
     run_daily_pull()
     return {"status": "daily pull executed"}
 
 
-@app.post("/admin/run-weekly-summary")
+@app.post("/admin/run-weekly-summary", dependencies=[Depends(require_admin)])
 def trigger_weekly_summary():
     run_weekly_summary()
     return {"status": "weekly summary executed"}

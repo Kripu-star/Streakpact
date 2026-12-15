@@ -95,7 +95,9 @@ alembic downgrade -1
 7. The scheduler pulls each member's LeetCode activity once a day, updates streaks, and posts
    a digest to the group chat. Once a week it also posts an AI-generated trend summary per user.
 8. `POST /admin/run-daily-pull` and `/admin/run-weekly-summary` exist to trigger these manually
-   for testing/demo instead of waiting for the cron time. (These are intentionally left open/unauthenticated for local demo convenience — see limitations below.)
+   for testing/demo instead of waiting for the cron time. They require an `X-Admin-Token`
+   header matching `ADMIN_TOKEN` in `.env`, and are disabled entirely if `ADMIN_TOKEN` is unset:
+   `curl -X POST -H "X-Admin-Token: $ADMIN_TOKEN" http://localhost:8000/admin/run-daily-pull`
 
 ## Known limitations 
 
@@ -114,9 +116,9 @@ alembic downgrade -1
   a poll of `getUpdates` to match the resulting `/start` message back to the right app account
   — no manual chat-ID lookups. **Group** chat IDs are still set manually at group creation,
   since there's no equivalent deep-link flow for adding a bot to an existing group chat.
-- The `/admin/run-*` trigger endpoints are deliberately left unauthenticated for local demo
-  convenience. In a real deployment these would need an admin-only check, or be removed in
-  favor of the actual cron schedule.
+- The `/admin/run-*` trigger endpoints are protected by a single shared secret
+  (`ADMIN_TOKEN`), not per-user admin roles. Fine for a one-operator deployment; a multi-admin
+  setup would want an `is_admin` flag on users checked through the normal JWT flow.
 - Users without a linked Telegram cannot create or join a group — both require a personal
   Telegram link first, and creating a group additionally requires providing (and validating)
   a group Telegram chat ID up front. This makes Telegram delivery non-optional by design,
